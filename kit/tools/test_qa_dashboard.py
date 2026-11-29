@@ -255,8 +255,8 @@ test("holder shows clone, branch, elapsed",
      lambda: (lambda h: h["clone"] == "c1" and h["branch"] == "b1" and 9 <= h["elapsed_s"] <= 60)(
          status()["lanes"]["heavy"]["holders"][0]))
 def by_fields():
-    write_meta(me, "heavy", "running", by="GitHub aestro PR #1 · ci / tests", by_url="https://github.com/o/a/actions/runs/1")
-    ok = (lambda h: h["by"].startswith("GitHub aestro PR #1") and h["by_url"].endswith("/runs/1"))(status()["lanes"]["heavy"]["holders"][0])
+    write_meta(me, "heavy", "running", by="GitHub app PR #1 · ci / tests", by_url="https://github.com/o/a/actions/runs/1")
+    ok = (lambda h: h["by"].startswith("GitHub app PR #1") and h["by_url"].endswith("/runs/1"))(status()["lanes"]["heavy"]["holders"][0])
     write_meta(me, "heavy", "running", by="x", by_url="javascript:alert(1)")
     ok = ok and status()["lanes"]["heavy"]["holders"][0]["by_url"] is None
     write_meta(me, "heavy", "running")
@@ -280,11 +280,11 @@ SAMPLES = {
     "Anthropic": "using sk-ant-api03-" + "Z" * 30,
     "GitHub": "ghp_" + "A1b2C3d4" * 5,
     "bearer": "Authorization: Bearer abcdefghijklmnopqrstuvwxyz012345",
-    "email": "uploaded by matthew.chan+qa@gmail.com today",
+    "email": "uploaded by someone+qa@gmail.com today",
     "sim UDID": "Booted: iPhone 17 (4F3C2B1A-1234-4ABC-9DEF-0123456789AB)",
     "device UDID": "device 00008110-001A2B3C4D5E801E connected",
     "team": "DEVELOPMENT_TEAM = AB12CD34EF;",
-    "signing team": 'Signing Identity: "Apple Development: Matt (Z9Y8X7W6V5)"',
+    "signing team": 'Signing Identity: "Apple Development: Jane Doe (Z9Y8X7W6V5)"',
     "url token": "GET /?token=" + "q" * 32,
     "private key": "-----BEGIN " + "PRIVATE KEY-----\nMIIabc\n-----END " + "PRIVATE KEY-----",   # split so scan_secrets passes
 }
@@ -460,14 +460,14 @@ import importlib.util
 _spec = importlib.util.spec_from_file_location("lane_mod", LANE)
 lane_mod = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(lane_mod)
-GH = {"GITHUB_ACTIONS": "true", "GITHUB_REPOSITORY": "o/aestro", "GITHUB_WORKFLOW": "swift", "GITHUB_JOB": "mac",
+GH = {"GITHUB_ACTIONS": "true", "GITHUB_REPOSITORY": "o/app", "GITHUB_WORKFLOW": "swift", "GITHUB_JOB": "mac",
       "GITHUB_RUN_ID": "42", "GITHUB_SERVER_URL": "https://github.com"}
 test("by: GitHub PR job names repo, PR, workflow/job and links the run",
      lambda: lane_mod.started_by(dict(GH, GITHUB_REF="refs/pull/147/merge")) ==
-     {"by": "GitHub aestro PR #147 · swift / mac", "by_url": "https://github.com/o/aestro/actions/runs/42"})
+     {"by": "GitHub app PR #147 · swift / mac", "by_url": "https://github.com/o/app/actions/runs/42"})
 test("by: GitHub push job names the branch",
      lambda: lane_mod.started_by(dict(GH, GITHUB_REF="refs/heads/main", GITHUB_REF_NAME="main"))["by"] ==
-     "GitHub aestro main · swift / mac")
+     "GitHub app main · swift / mac")
 test("by: Claude session shows a short id",
      lambda: lane_mod.started_by({"CLAUDECODE": "1", "CLAUDE_CODE_SESSION_ID": "abcdef1234567"})["by"] == "Claude session abcdef12")
 test("by: KIT_LANE_OWNER wins", lambda: lane_mod.started_by(dict(GH, KIT_LANE_OWNER="thread X"))["by"] == "thread X")

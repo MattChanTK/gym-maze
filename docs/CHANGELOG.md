@@ -2,6 +2,10 @@
 
 Newest first. Each entry: date, what was built, decisions, lessons, commit hashes. Older entries: `docs/changelog/`.
 
+## 2026-11-29 kit v0.5.0
+- kit/ updated v0.4.2 -> v0.5.0 (daily bot): mac_runner.sh private-repos-only (+ test_mac_runner.sh), push.sh refuses public repo with local runner, project-neutral wording. check.sh pass (13 tests).
+- Not taken: new `tests.yml` template (CI stays GitHub-hosted as is) and the template CLAUDE.md merge-gate line ("merge" on a PR = merge once green). CLAUDE.md edits need Matthew.
+
 ## 2026-11-28 Bot: no new issues, no self-hosted CI
 - docs/AUTOMATION.md: bot never opens issues; logs on #30 only (no pinning). Self-hosted Mac CI rejected (public repo; fork PRs could run code on the Mac); #31 closed.
 
