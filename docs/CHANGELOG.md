@@ -2,6 +2,10 @@
 
 Newest first. Each entry: date, what was built, decisions, lessons, commit hashes. Older entries: `docs/changelog/`.
 
+## 2026-11-30 kit v0.6.2
+- kit/ updated v0.5.0 -> v0.6.2 (daily bot): lint_ops.py, protect_main.sh (branch ruleset, dry-run default), run_kit_test.sh (kit self-tests in clean env). check.sh pass (13 tests).
+- Not run: `protect_main.sh --apply` (changes live repo settings; needs Matthew). No .github/ or CLAUDE.md change.
+
 ## 2026-11-29 kit v0.5.0
 - kit/ updated v0.4.2 -> v0.5.0 (daily bot): mac_runner.sh private-repos-only (+ test_mac_runner.sh), push.sh refuses public repo with local runner, project-neutral wording. check.sh pass (13 tests).
 - Not taken: new `tests.yml` template (CI stays GitHub-hosted as is) and the template CLAUDE.md merge-gate line ("merge" on a PR = merge once green). CLAUDE.md edits need Matthew.
