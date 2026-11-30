@@ -2,6 +2,10 @@
 
 Newest first. Each entry: date, what was built, decisions, lessons, commit hashes. Older entries: `docs/changelog/`.
 
+## 2026-11-30 kit v0.6.2
+- kit/ updated v0.5.0 -> v0.6.2 (daily bot): lint_ops.py, protect_main.sh (branch ruleset, dry-run default), run_kit_test.sh (kit self-tests in clean env). check.sh pass (13 tests).
+- Not run: `protect_main.sh --apply` (changes live repo settings; needs Matthew). No .github/ or CLAUDE.md change.
+
 ## 2026-11-29 Bot: no daily log on #30
 - docs/AUTOMATION.md: bot no longer comments on issue #30; reports only in its run reply. Scheduled task prompt updated to match. #30 left as is.
 

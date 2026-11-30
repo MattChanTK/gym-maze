@@ -22,7 +22,7 @@ copy_kit() {
 # A project without kit/ios/ (installed without --ios) is not a local edit.
 local_edits() {
     local ex=(--exclude=__pycache__ --exclude=VERSION); [ -d "$KIT_DIR/ios" ] || ex+=(--exclude=ios)
-    diff -rq "${ex[@]}" "$tmp/dk/kit" "$KIT_DIR" | sed "s|$tmp/dk/||; s|$(pwd)/||" || true
+    diff -rq "${ex[@]+"${ex[@]}"}" "$tmp/dk/kit" "$KIT_DIR" | sed "s|$tmp/dk/||; s|$(pwd)/||" || true
 }
 
 case "${1:-status}" in
