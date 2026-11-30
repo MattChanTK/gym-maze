@@ -2,6 +2,9 @@
 
 Newest first. Each entry: date, what was built, decisions, lessons, commit hashes. Older entries: `docs/changelog/`.
 
+## 2026-11-29 Bot: no daily log on #30
+- docs/AUTOMATION.md: bot no longer comments on issue #30; reports only in its run reply. Scheduled task prompt updated to match. #30 left as is.
+
 ## 2026-11-29 kit v0.5.0
 - kit/ updated v0.4.2 -> v0.5.0 (daily bot): mac_runner.sh private-repos-only (+ test_mac_runner.sh), push.sh refuses public repo with local runner, project-neutral wording. check.sh pass (13 tests).
 - Not taken: new `tests.yml` template (CI stays GitHub-hosted as is) and the template CLAUDE.md merge-gate line ("merge" on a PR = merge once green). CLAUDE.md edits need Matthew.
