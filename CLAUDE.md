@@ -8,7 +8,7 @@ Words with a set meaning: docs/GLOSSARY.md. Read before naming things or writing
 ## Talk short (caveman mode)
 Applies to every coding agent and subagent (Claude, cloud agents, bots).
 - Agent to agent (subagents, handoffs, briefs, reports, PR notes for bots): caveman mode. As short as possible. Facts, SHAs, file:line, asks. No filler.
-- To Matthew: almost caveman, a bit more readable. Short plain sentences, key facts and asks only. No recaps.
+- To the maintainer: almost caveman, a bit more readable. Short plain sentences, key facts and asks only. No recaps.
 
 ## Keep sessions short (tokens)
 Every call re-reads the whole conversation, so long sessions cost the most. Auto-compact at 200k (`.claude/settings.json`).
@@ -27,7 +27,7 @@ Several sessions run at once; each works apart.
 - Tests, QA and uploads refuse to run in the protected checkout (`KIT_PROTECTED_CHECKOUT`).
 
 ## Merge gate
-No merge to main, no deploy, no release upload, without Matthew's yes. Docs-only changes may go straight to main.
+No merge to main, no deploy, no release upload, without the maintainer's yes. Docs-only changes may go straight to main.
 Never merge with required checks red or missing. Required check: `tests`.
 Ask first: push, deploy, anything that calls a paid API, anything that changes live data.
 
