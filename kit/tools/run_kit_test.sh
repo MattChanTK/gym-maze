@@ -19,6 +19,7 @@ env_args=(
     TMPDIR="${TMPDIR:-/tmp}"
     LANG="${LANG:-C}"
     KIT_NO_ENV=1
+    KIT_QA_LOG_DIR="${TMPDIR:-/tmp}/kit-test-logs"   # lane.sh logs from tests stay out of ~/qa-logs
 )
 [ -n "${USER:-}" ] && env_args+=("USER=$USER")
 [ -n "${LOGNAME:-}" ] && env_args+=("LOGNAME=$LOGNAME")

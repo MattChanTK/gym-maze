@@ -1,16 +1,26 @@
 #!/bin/bash
-# Shared by the kit's tools: run from the project's repo root, load kit.env (tracked, per-repo settings) and the git-ignored .env.local.
+# Shared by the kit's tools: run from the project's repo root, load kit.env (tracked, per-repo settings), kit.<addon>.env for each installed add-on, and the git-ignored .env.local.
 # KIT_DIR is the vendored kit folder (kit/ in a project, or the kit/ folder of dev-kit itself).
 KIT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$(git -C "$KIT_DIR" rev-parse --show-toplevel)"
 
+if [ -z "${KIT_NO_ENV:-}" ]; then
+    [ -f kit.env ] && { set -a; source kit.env; set +a; }
+    # Add-on settings: kit.<addon>.env, read only when that add-on is installed (kit/<addon>/). It comes after kit.env, so
+    # a key set in both takes the add-on file's value. Add a name to this list for a future add-on.
+    for addon in ios; do
+        if [ -d "$KIT_DIR/$addon" ] && [ -f "kit.$addon.env" ]; then set -a; source "kit.$addon.env"; set +a; fi
+    done
+fi
+
 # A new worktree has no git-ignored files: copy the setup files from the main checkout. One already there is kept.
+# KIT_SECRET_ENV_FILES (kit.env) lists the git-ignored env files with secrets; default .env.local.
 main_checkout=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)")
-for setup_file in CLAUDE.local.md .env.local; do
+for setup_file in CLAUDE.local.md ${KIT_SECRET_ENV_FILES:-.env.local}; do
+    setup_file=${setup_file%,}
     if [ ! -f "$setup_file" ] && [ -f "$main_checkout/$setup_file" ]; then cp -p "$main_checkout/$setup_file" "$setup_file"; fi
 done
 
-[ -z "${KIT_NO_ENV:-}" ] && [ -f kit.env ] && { set -a; source kit.env; set +a; }
 [ -z "${KIT_NO_ENV:-}" ] && [ -f .env.local ] && { set -a; source .env.local; set +a; }
 
 # load_local KEY…: export each KEY=value line from the git-ignored CLAUDE.local.md; exit if one is missing.

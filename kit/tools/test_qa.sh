@@ -28,7 +28,8 @@ KIT_QA_AFTER_PASS="echo after-pass-ran"
 KIT_QA_RELEASE_ALPHA="echo step-one
 echo step-two"
 KIT_QA_RELEASE_BAD="echo fine
-false"
+false
+echo after-fail-ran"
 ENV
 mkdir -p docs app; echo a > docs/a.md; echo a > app/a.txt
 g add -A; g commit -qm init; git remote add origin "$tmp/origin.git"; git push -q origin main 2>/dev/null
@@ -49,7 +50,13 @@ out=$(kit/tools/qa.sh batch 2 5 2>&1); expect "batch conflict" "$out" "merge con
 out=$(kit/tools/qa.sh batch 1 4 2>&1); expect "batch with failing PR" "$out" "QA batch 1 4: FAIL"
 printf '%s\n' "$out" | grep -q after-pass-ran && fail "no after-pass on failure" || ok
 out=$(kit/tools/qa.sh alpha 2>&1); expect "release GO" "$out" "QA alpha: GO"; expect "release steps" "$out" "step-two"
-out=$(kit/tools/qa.sh release bad 2>&1); expect "release NO-GO" "$out" "QA bad: NO-GO"
+out=$(kit/tools/qa.sh release bad 2>&1); expect "release NO-GO" "$out" "QA bad: NO-GO"; expect "release skip note" "$out" "skip: echo after-fail-ran"
+printf '%s\n' "$out" | grep -q "^after-fail-ran" && fail "release stops at first failure" || ok
+echo x > dirty.txt
+out=$(kit/tools/qa.sh alpha 2>&1); expect "dirty release refused" "$out" "needs a clean tree"; expect "dirty release NO-GO" "$out" "QA alpha: NO-GO"
+printf '%s\n' "$out" | grep -q step-one && fail "dirty release runs no step" || ok
+rm dirty.txt
+out=$(kit/tools/qa.sh --print-plan alpha 2>&1); expect "plan release clean tree" "$out" "needs a clean tree"
 out=$(kit/tools/qa.sh --print-plan batch 1 2 2>&1); expect "plan batch" "$out" "PLAN batch"; expect "plan never" "$out" "never merge"
 out=$(kit/tools/qa.sh pr x 2>&1); expect "bad pr arg" "$out" "one pull request number"
 git worktree prune; if git worktree list | grep -qE "kit-qa-(pr|stack|pass)"; then git worktree list; fail "temp worktrees cleaned"; else ok; fi

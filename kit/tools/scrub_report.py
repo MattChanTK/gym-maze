@@ -6,7 +6,7 @@
     python3 tools/scrub_report.py                      # stdin to stdout
 
 Replaces API keys, tokens, JWTs, emails, simulator and device UDIDs, and
-Apple team IDs. Never prints the original values. Used by tools/qa_dashboard.py.
+Apple team IDs. Never prints the original values. Used by kit/ops/qa_dashboard.py.
 """
 import argparse
 import os
