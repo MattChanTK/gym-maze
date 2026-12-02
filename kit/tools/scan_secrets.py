@@ -6,7 +6,7 @@
     python3 tools/scan_secrets.py --all      # every tracked file (CI). Doesn't need CLAUDE.local.md.
 
 Looks for: the values in the git-ignored CLAUDE.local.md (device IDs, team IDs…) and .env.local (keys, secrets; not the
-servers' public addresses), your git email, private key blocks and common API key shapes. Only added lines count, except
+servers' public addresses; more env files via KIT_SECRET_ENV_FILES), your git email, private key blocks and common API key shapes. Only added lines count, except
 --all, which reads the tracked tree (and secret file names: *.p8, *.pem, AuthKey*, qa.env). Prints which name was found in which file
 (never the value) and exits 1, or prints nothing and exits 0. The staged and push scans also exit 1 if CLAUDE.local.md is missing, since its values
 couldn't be checked. --all still scans patterns when that file isn't there (CI has none).
@@ -32,6 +32,20 @@ MIN_LENGTH = 6   # shorter values ("1", "true") would match everywhere
 # Settings in .env.local that are public on purpose (server addresses the app ships, a public contact address).
 # List them in kit.env: KIT_PUBLIC_SETTINGS="SERVER_URL TEST_SERVER_URL CONTACT_EMAIL".
 PUBLIC_SETTINGS = set(os.environ.get("KIT_PUBLIC_SETTINGS", "").replace(",", " ").split())
+# Git-ignored env files holding secrets. Default .env.local; a project that keeps keys in .env sets
+# KIT_SECRET_ENV_FILES=".env.local .env" in kit.env.
+DEFAULT_ENV_FILES = ".env.local"
+
+
+def secret_env_files():
+    """Names from KIT_SECRET_ENV_FILES (space or comma separated), else .env.local."""
+    names = os.environ.get("KIT_SECRET_ENV_FILES", "").replace(",", " ").split()
+    return names or DEFAULT_ENV_FILES.split()
+
+
+def local_files(root):
+    """CLAUDE.local.md plus the secret env files, as paths under root."""
+    return [os.path.join(root, name) for name in ["CLAUDE.local.md"] + secret_env_files()]
 
 
 def local_values(*paths):
@@ -104,11 +118,11 @@ def tracked_texts(root):
 
 
 def local_secret_values(root):
-    """Values from CLAUDE.local.md and .env.local when those files are here, plus the git email. Empty when they aren't."""
+    """Values from CLAUDE.local.md and the secret env files when CLAUDE.local.md is here, plus the git email. Else empty."""
     device_settings_path = os.path.join(root, "CLAUDE.local.md")
     if not os.path.exists(device_settings_path):
         return {}
-    values = local_values(device_settings_path, os.path.join(root, ".env.local"))
+    values = local_values(*local_files(root))
     email = subprocess.run(["git", "config", "user.email"], capture_output=True, text=True, cwd=root).stdout.strip()
     if email:
         values["your git email"] = email

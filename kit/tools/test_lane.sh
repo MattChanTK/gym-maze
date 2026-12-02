@@ -15,6 +15,8 @@ unset KIT_LANE_RANK
 unset KIT_LANE_FD
 export KIT_LANE_DIR="$tmp/lanes"
 export KIT_LANE_LIGHT_SLOTS=3
+export KIT_QA_LOG_DIR="$tmp/logs"
+unset KIT_LANE_LOG
 
 ok() { checks=$((checks + 1)); }
 fail() { checks=$((checks + 1)); echo "FAIL $1"; fails=$((fails + 1)); }
@@ -101,15 +103,17 @@ for i in 1 2 3 4; do
     "$lane" light -- bash -c 'echo start; sleep 2; echo end' >"$tmp/light-$i.log" 2>&1 &
     eval "lp$i=$!"
 done
-# Wait until at least 3 have started.
+# Wait until at least 3 have started and the 4th says it waits (it may get there a moment later).
 deadline=$(python3 -c "import time; print(time.time() + 3)")
 started=0
 while true; do
     started=0
+    waits=0
     for i in 1 2 3 4; do
         grep -q start "$tmp/light-$i.log" 2>/dev/null && started=$((started + 1))
+        grep -q "waiting for light lane" "$tmp/light-$i.log" 2>/dev/null && waits=$((waits + 1))
     done
-    [ "$started" -ge 3 ] && break
+    [ "$started" -ge 3 ] && [ "$waits" -ge 1 ] && break
     now=$(python3 -c "import time; print(time.time())")
     python3 -c "import sys; sys.exit(0 if float('$now') >= float('$deadline') else 1)" && break
     sleep 0.05
@@ -190,15 +194,10 @@ fi
 # tools/*.sh must take a lane or be added here.
 lane_allowed() {
     case "$1" in
-        check.sh|commit.sh|kit.sh|dashboard_url.sh|test_swift_gate.sh|test_qa.sh|test_check_layouts.sh) return 0 ;;
-        fetch_test_photos.sh|lane.sh|lib.sh|mac_pass_check.sh) return 0 ;;
-        mac_runner.sh|mail_report.sh|openrouter_usage.sh|protect_main.sh|push.sh) return 0 ;;
-        run_js.sh|swift_gate.sh|test_cache.sh) return 0 ;;
-        test_check_layouts_order.sh|test_lane.sh|test_mac_pass.sh|test_ops009.sh|test_qa.sh) return 0 ;;
-        test_worktree.sh|test_mac_runner.sh|test_protect_main.sh|test_protected_checkout.sh|test_testflight_guard.sh|test_wrappers.sh) return 0 ;;
-        run_kit_test.sh|test_run_kit_test.sh) return 0 ;;
-        worktree.sh) return 0 ;;
-        try_idea_picture.sh|try_preview.sh) return 0 ;;
+        agent_rules.sh|check.sh|commit.sh|kit.sh|dashboard_url.sh|test_qa.sh|lane.sh) return 0 ;;
+        lib.sh|mac_runner.sh|protect_main.sh|push.sh|test_lane.sh|test_worktree.sh) return 0 ;;
+        test_runner_guard.sh|runner_guard.sh|test_protect_main.sh|test_protected_checkout.sh|run_kit_test.sh|test_run_kit_test.sh|kit_selftest.sh) return 0 ;;
+        test_kit_selftest.sh|worktree.sh) return 0 ;;
         *) return 1 ;;
     esac
 }
@@ -238,5 +237,62 @@ if printf '%s\n' "$caught" | grep -q 'tools/rogue.sh'; then
 else
     fail "lint did not catch a script with no lane: '$caught'"
 fi
+
+count() { local n; n=$(ls "$@" 2>/dev/null | wc -l); echo $((n)); }   # BSD wc pads with spaces
+# Logs: output still reaches the caller (stdout and stderr apart) and is copied to lane-*.log, named in the meta file.
+"$lane" light -- bash -c 'echo to-out; echo to-err >&2; sleep 0.5' >"$tmp/o.txt" 2>"$tmp/e.txt" &
+lp=$!
+sleep 0.3
+meta_log=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("log",""))' "$tmp/lanes/meta/$lp.json" 2>/dev/null || true)
+wait $lp
+lf=$tmp/logs/$meta_log
+if [ "$(cat "$tmp/o.txt")" = to-out ] && [ "$(cat "$tmp/e.txt")" = to-err ]; then ok; else fail "lane output not passed through: $(cat "$tmp/o.txt" "$tmp/e.txt")"; fi
+if [ -n "$meta_log" ] && grep -q to-out "$lf" && grep -q to-err "$lf"; then ok; else fail "lane run not logged: '$lf'"; fi
+case "$meta_log" in lane-*-bash.log) ok ;; *) fail "meta log is '$meta_log'" ;; esac
+"$lane" light -- bash -c 'exit 7' >/dev/null 2>&1 && code=0 || code=$?
+[ "$code" = 7 ] && ok || fail "logged run lost exit code ($code)"
+# KIT_LANE_LOG set (qa.sh): recorded, no new file.
+before=$(count "$tmp"/logs)
+KIT_LANE_LOG="$tmp/logs/qa-x.log" "$lane" light -- bash -c 'cat "$KIT_LANE_DIR"/meta/*.json' > "$tmp/m.txt"
+if grep -q '"log": "qa-x.log"' "$tmp/m.txt" && [ "$(count "$tmp"/logs)" = "$before" ]; then ok; else fail "KIT_LANE_LOG not reused: $(cat "$tmp/m.txt")"; fi
+# Nested run inside a logged run records the parent's log.
+# (own log dirs: earlier background runs above may still add files to $tmp/logs)
+KIT_QA_LOG_DIR="$tmp/nested" "$lane" light -- "$lane" heavy -- true
+[ "$(count "$tmp/nested")" = 1 ] && ok || fail "nested run made its own log: $(ls "$tmp/nested")"
+# Keep only KIT_LANE_LOG_KEEP lane logs.
+for i in 1 2 3 4; do KIT_QA_LOG_DIR="$tmp/keep" KIT_LANE_LOG_KEEP=2 "$lane" light -- true; done
+[ "$(count "$tmp"/keep/lane-*.log)" = 2 ] && ok || fail "lane logs not pruned: $(ls "$tmp/keep")"
+# No writable log dir: the run still works.
+KIT_QA_LOG_DIR=/dev/null/x "$lane" light -- bash -c 'echo still' > "$tmp/s.txt" 2>&1
+grep -q still "$tmp/s.txt" && ok || fail "run failed without a log dir: $(cat "$tmp/s.txt")"
+
+# Quick lane: own slots (a full light lane doesn't block it), shown as light + quick, capped, first come first served.
+qd=$tmp/quick
+KIT_LANE_DIR=$qd KIT_LANE_LIGHT_SLOTS=1 "$lane" light -- bash -c 'echo busy; sleep 3' >"$tmp/qbusy.txt" 2>&1 &
+qb=$!
+wait_for "$tmp/qbusy.txt" busy 3 || fail "light holder for quick test did not start"
+KIT_LANE_DIR=$qd KIT_LANE_LIGHT_SLOTS=1 "$lane" quick -- bash -c 'cat "$KIT_LANE_DIR"/meta/$PPID.json' >"$tmp/qm.txt" 2>&1
+if grep -q '"lane": "light"' "$tmp/qm.txt" && grep -q '"quick": true' "$tmp/qm.txt" && grep -q '"slot": "quick-' "$tmp/qm.txt" \
+    && ! grep -q "waiting" "$tmp/qm.txt"; then ok; else fail "quick run waited on light or bad meta: $(cat "$tmp/qm.txt")"; fi
+kill $qb 2>/dev/null || true; wait $qb 2>/dev/null || true
+start=$(date +%s)
+KIT_LANE_DIR=$qd KIT_LANE_QUICK_MAX_S=1 "$lane" quick -- bash -c 'sleep 20 & echo $! > "$0"; wait' "$tmp/qchild" >"$tmp/qcap.txt" 2>&1 && code=0 || code=$?
+took=$(( $(date +%s) - start ))
+if [ "$code" = 124 ] && [ "$took" -lt 8 ] && grep -q "went over 1s" "$tmp/qcap.txt"; then ok; else fail "quick cap: code $code after ${took}s: $(cat "$tmp/qcap.txt")"; fi
+sleep 0.3
+# Alive = exists and not a zombie (some containers' init never reaps).
+st=$(ps -o stat= -p "$(cat "$tmp/qchild" 2>/dev/null || echo 999999)" 2>/dev/null | tr -d ' ' || true)
+case "$st" in ""|Z*) ok ;; *) fail "quick cap left a child running ($st)" ;; esac
+: > "$tmp/qorder.txt"
+KIT_LANE_DIR=$qd KIT_LANE_QUICK_SLOTS=1 "$lane" quick -- bash -c 'echo hold; sleep 1.5' >"$tmp/qhold.txt" 2>&1 &
+qh=$!
+wait_for "$tmp/qhold.txt" hold 3 || fail "quick holder did not start"
+KIT_LANE_DIR=$qd KIT_LANE_QUICK_SLOTS=1 "$lane" quick -- bash -c 'echo A >> "$0"; sleep 0.3' "$tmp/qorder.txt" >"$tmp/qa.txt" 2>&1 &
+qa=$!
+wait_for "$tmp/qa.txt" "waiting for quick lane" 3 || fail "first quick waiter did not wait"
+KIT_LANE_DIR=$qd KIT_LANE_QUICK_SLOTS=1 "$lane" quick -- bash -c 'echo B >> "$0"' "$tmp/qorder.txt" >/dev/null 2>&1 &
+qbb=$!
+wait $qh $qa $qbb
+[ "$(tr -d '\n' < "$tmp/qorder.txt")" = AB ] && ok || fail "quick waiters out of order: $(cat "$tmp/qorder.txt")"
 
 [ $fails -eq 0 ] && echo "PASS $checks lane checks" || { echo "FAIL $fails of $checks lane checks"; exit 1; }

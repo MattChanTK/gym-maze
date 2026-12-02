@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Behavior of kit/tools/lint_ops.py: catches unguarded calls, empty arrays, backlog entries."""
+"""Behavior of kit/tools/lint_repo.py: catches unguarded calls, empty arrays, backlog entries."""
 import os
 import sys
 import tempfile
 import textwrap
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import lint_ops as lo
+import lint_repo as lo
 
 # Fixtures assume lint defaults. A project's kit.env may export KIT_LINT_*.
 for _k in list(os.environ):
@@ -60,6 +60,14 @@ with tempfile.TemporaryDirectory() as tmp:
     test("flags unguarded array expansion", any("empty.sh" in f for f in f3))
     test("allows the bash 3.2 idiom", not any("safe.sh" in f for f in f3))
     test("allows ${#arr[@]}", not any("len.sh" in f for f in f3))
+
+    wc_bad = write(tmp, "tools/wcbad.sh", '#!/bin/bash\n[ "$(ls x | wc -l)" = 1 ] && echo one\n')
+    wc_bad2 = write(tmp, "tools/wcbad2.sh", '#!/bin/bash\nif [ 2 != "$(grep -c y z | wc -l)" ]; then :; fi\n')
+    wc_tr = write(tmp, "tools/wctr.sh", '#!/bin/bash\n[ "$(ls x | wc -l | tr -d \' \')" = 1 ] && echo one\n')
+    wc_eq = write(tmp, "tools/wceq.sh", '#!/bin/bash\n[ "$(ls x | wc -l)" -eq 1 ] && echo one\necho "$(ls | wc -l) files"\n')
+    f4 = lo.lint_bash32([wc_bad, wc_bad2, wc_tr, wc_eq])
+    test("flags wc -l compared as text", any("wcbad.sh" in f for f in f4) and any("wcbad2.sh" in f for f in f4))
+    test("allows wc -l with tr -d, -eq, or printed", not any(n in f for f in f4 for n in ("wctr.sh", "wceq.sh")))
 
     good = write(tmp, "docs/CHANGELOG.md", textwrap.dedent("""\
         # Changelog
@@ -144,10 +152,42 @@ with tempfile.TemporaryDirectory() as tmp:
     test("missing pointer fails when configured", any("BACKLOG.md" in f for f in f6))
     del os.environ["KIT_LINT_CHANGELOG_POINTER"]
 
+with tempfile.TemporaryDirectory() as tmp:
+    lo.ROOT = tmp
+    wf = write(tmp, ".github/workflows/ci.yml", textwrap.dedent("""\
+        name: ci
+        on: push
+        jobs:
+          mac:
+            runs-on: ${{ vars.KIT_MAC_RUNNER != '' && fromJSON('["self-hosted"]') || 'ubuntu-latest' }}
+            steps:
+              - uses: actions/checkout@v4
+              - run: kit/tools/lane.sh quick -- kit/ios/swift_gate.sh ci-check
+              - name: block
+                run: |
+                  set -e
+                  kit/tools/lane.sh heavy -- make
+              - run: tools/rogue.sh
+              - name: rogue block
+                run: |
+                  echo one
+                  tools/rogue.sh
+              - run: echo after
+          cloud:
+            runs-on: ubuntu-latest
+            steps:
+              - run: tools/fine-in-the-cloud.sh
+        """))
+    f7 = lo.lint_workflows([wf])
+    test("workflows: Mac job steps without lane.sh are flagged, lane steps and cloud jobs pass",
+         [f.split(":")[1] for f in f7] == ["13", "15", "18"] and all("'mac'" in f for f in f7))
+    test("workflows: found under .github/workflows", list(lo.find_workflow_files()) == [wf])
+
 # Self-check the kit tree (no project changelog required).
 lo.ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 test("kit tools and docs pass heavy", lo.lint_heavy() == [])
 test("kit tools pass bash32", lo.lint_bash32() == [])
+# dev-kit's own workflow templates are checked by tests/test_workflow_templates.py (dev-kit only, never vendored).
 
-print(f"{'PASS' if failures == 0 else 'FAIL'} {count} lint_ops tests" + (f" ({failures} failed)" if failures else ""))
+print(f"{'PASS' if failures == 0 else 'FAIL'} {count} lint_repo tests" + (f" ({failures} failed)" if failures else ""))
 raise SystemExit(1 if failures else 0)

@@ -87,5 +87,59 @@ def cli():
 
 
 test("command line: PASS line, and a stale dump fails", cli)
+
+# v1.2.0: one-of, sets/extends, if_present/if_absent, inset value, optional, top_half_only, stamps, probe.
+def rules(state_rules, **top):
+    return dict({"container": "preview", "states": {"s": state_rules}}, **top)
+
+
+test("one of: any present passes", lambda: lr.check(DUMP, rules({"required": [["nope", "card"]]}), "s")[0] == [])
+test("one of: none present fails", lambda: lr.check(DUMP, rules({"required": [["nope", "gone"]]}), "s")[0]
+     == ["none of nope, gone on screen"])
+test("extends pulls in a set, lists add up", lambda: (lambda r: r == ["gone missing", "sheet missing"])(
+    lr.check(DUMP, rules({"extends": ["base"], "required": ["sheet"]}, sets={"base": {"required": ["gone"]}}), "s")[0]))
+test("a set can extend a set", lambda: lr.check(DUMP, rules({"extends": ["a"]}, sets={
+    "a": {"extends": ["b"]}, "b": {"required": ["gone"]}}), "s")[0] == ["gone missing"])
+test("a set that extends itself is a problem", lambda: "extends itself" in lr.check(DUMP, rules(
+    {"extends": ["a"]}, sets={"a": {"extends": ["a"]}}), "s")[0][0])
+test("if_present applies when the id is on screen", lambda: lr.check(DUMP, rules(
+    {"if_present": {"card": {"hidden": ["chip.*"]}}}), "s")[0] == ["chip.one should be hidden"])
+test("if_present skipped when the id is absent", lambda: lr.check(DUMP, rules(
+    {"if_present": {"sheet": {"hidden": ["chip.*"]}}}), "s")[0] == [])
+test("if_absent applies when the id is absent", lambda: lr.check(DUMP, rules(
+    {"if_absent": {"sheet": {"required": ["gone"]}}}), "s")[0] == ["gone missing"])
+test("inset value checked when equal", lambda: lr.check(DUMP, rules(
+    {"equal_inset": [{"id": "card", "inset": 30}]}), "s")[0] == ["card inset 10pt / 10pt, expected 30pt each (±4)"])
+test("inset value passes", lambda: lr.check(DUMP, rules({"equal_inset": [{"id": "card", "inset": 10}]}), "s")[0] == [])
+test("optional inset skips a missing id", lambda: lr.check(DUMP, rules(
+    {"equal_inset": [{"id": "gone", "optional": True}]}), "s")[0] == [])
+test("top_half_only skips a picture low on screen", lambda: lr.check(moved("picture", y=760), rules(
+    {"gap": [{"above": "card", "below": "picture", "gap": 6, "top_half_only": True}]}), "s")[0] == [])
+TOP = {"frames": [f("preview", 0, 0, 400, 800), f("card", 10, 10, 380, 100), f("picture", 290, 150, 100, 60)]}
+test("top_half_only still checks a picture high on screen", lambda: len(lr.check(TOP, rules(
+    {"gap": [{"above": "card", "below": "picture", "gap": 6, "top_half_only": True}]}), "s")[0]) == 1)
+test("stamps: wrong state or text size", lambda: lr.stamp_problem({"state": "a"}, "b") and
+     lr.stamp_problem({"textSize": "large"}, None, "xl") and lr.stamp_problem({}, "b", "xl") is None)
+SETTLE = rules({"settle_any": ["picture", "pill.picture"]})
+test("probe: fresh, drawn and settled", lambda: lr.probe(DUMP, SETTLE, "s", "T"))
+test("probe: not settled", lambda: not lr.probe({"token": "T", "frames": DUMP["frames"][:2]}, SETTLE, "s", "T"))
+test("probe: wrong token or text size", lambda: not lr.probe(DUMP, SETTLE, "s", "X")
+     and not lr.probe(dict(DUMP, textSize="large"), SETTLE, "s", "T", "xl"))
+test("probe: container not drawn", lambda: not lr.probe(moved("preview", width=0), SETTLE, "s", "T"))
+
+
+def cli_probe():
+    with tempfile.TemporaryDirectory() as d:
+        dp, rp = os.path.join(d, "dump.json"), os.path.join(d, "rules.json")
+        json.dump(dict(DUMP, state="home", textSize="large"), open(dp, "w")); json.dump(RULES, open(rp, "w"))
+        here = os.path.join(os.path.dirname(os.path.abspath(__file__)), "layout_rules.py")
+        run = lambda *x: subprocess.run([sys.executable, here, "--rules", rp, "--dump", dp, "--token", "T", *x],
+                                        capture_output=True, text=True)
+        good, bad, wrong = run("--state", "home", "--probe"), run("--state", "home", "--text-size", "xl", "--probe"), \
+            run("--state", "home", "--text-size", "xl")
+        return good.returncode == 0 and good.stdout == "" and bad.returncode == 1 and "text size" in wrong.stdout
+
+
+test("command line: --probe, and a dump at another text size fails", cli_probe)
 print(f"FAILED {failures} of {count} layout_rules tests" if failures else f"PASS {count} layout_rules tests")
 sys.exit(1 if failures else 0)

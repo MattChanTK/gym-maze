@@ -141,6 +141,59 @@ def tools_keep_a_worktrees_own_setup_files():
 test("a setup file already in the worktree isn't overwritten", tools_keep_a_worktrees_own_setup_files)
 
 
+def env_files_setting():
+    saved = os.environ.pop("KIT_SECRET_ENV_FILES", None)
+    try:
+        default = scan.secret_env_files()
+        os.environ["KIT_SECRET_ENV_FILES"] = ".env.local, .env"
+        both = scan.secret_env_files()
+        return default == [".env.local"] and both == [".env.local", ".env"]
+    finally:
+        os.environ.pop("KIT_SECRET_ENV_FILES", None)
+        if saved is not None:
+            os.environ["KIT_SECRET_ENV_FILES"] = saved
+
+
+test("KIT_SECRET_ENV_FILES: .env.local by default, a list when set", env_files_setting)
+
+
+def staged_scan_reads_dot_env_when_listed():
+    with tempfile.TemporaryDirectory() as folder:
+        run_git(folder, "init", "-q")
+        with open(os.path.join(folder, ".gitignore"), "w") as f:
+            f.write("CLAUDE.local.md\n.env\n")
+        open(os.path.join(folder, "CLAUDE.local.md"), "w").close()
+        with open(os.path.join(folder, ".env"), "w") as f:
+            f.write("PHONE_API_SECRET=made-up-dotenv-secret\n")
+        with open(os.path.join(folder, "app.js"), "w") as f:
+            f.write('const key = "made-up-dotenv-secret";\n')
+        run_git(folder, "add", ".gitignore", "app.js")
+        scan_cmd = [sys.executable, os.path.join(tools_folder, "scan_secrets.py")]
+        env = {k: v for k, v in os.environ.items() if k != "KIT_SECRET_ENV_FILES"}
+        default = subprocess.run(scan_cmd, cwd=folder, capture_output=True, text=True, env=env)
+        listed = subprocess.run(scan_cmd, cwd=folder, capture_output=True, text=True,
+                                env={**env, "KIT_SECRET_ENV_FILES": ".env.local .env"})
+        return (default.returncode == 0 and listed.returncode == 1
+                and "PHONE_API_SECRET in app.js" in listed.stdout and "made-up-dotenv-secret" not in listed.stdout)
+
+
+test("KIT_SECRET_ENV_FILES=.env: the staged scan blocks a .env value (not read by default)", staged_scan_reads_dot_env_when_listed)
+
+
+def tools_copy_listed_env_files_into_a_worktree():
+    with tempfile.TemporaryDirectory() as folder:
+        main_checkout, worktree = make_repository_with_worktree(folder)
+        write_setup_files(main_checkout)
+        with open(os.path.join(main_checkout, ".env"), "w") as f:
+            f.write("PHONE_API_SECRET=made-up-dotenv-secret\n")
+        subprocess.run(["bash", "tools/probe.sh"], cwd=worktree, check=True,
+                       env={**os.environ, "KIT_SECRET_ENV_FILES": ".env.local .env"})
+        return read_file(os.path.join(worktree, ".env")) == "PHONE_API_SECRET=made-up-dotenv-secret\n"
+
+
+test("KIT_SECRET_ENV_FILES=.env: tools copy .env into a new worktree too", tools_copy_listed_env_files_into_a_worktree)
+
+
 def tree_scan_catches_a_tracked_key_without_device_settings():
     with tempfile.TemporaryDirectory() as folder:
         run_git(folder, "init", "-q")

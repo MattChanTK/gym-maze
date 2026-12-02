@@ -5,7 +5,8 @@
 #   kit/tools/qa.sh pr N               one PR's checks in a temp worktree (path-selected when KIT_QA_SELECT is set)
 #   kit/tools/qa.sh batch N [N…]       each PR's full checks, then stack them off main (stop on conflicts),
 #                                      one layout check if UI paths changed, then KIT_QA_AFTER_PASS per PR head
-#   kit/tools/qa.sh release NAME       release gate on the current tree: every KIT_QA_RELEASE_<NAME> step; GO or NO-GO
+#   kit/tools/qa.sh release NAME       release gate on the current (clean) tree: each KIT_QA_RELEASE_<NAME> step in
+#                                      order, stopping at the first failure; GO or NO-GO
 #   kit/tools/qa.sh NAME               same, when KIT_QA_RELEASE_<NAME> is set (e.g. qa.sh alpha)
 #   --print-plan                       print the steps without running them
 # Settings (kit.env; command lists are one command per line, run with bash from the tree under test):
@@ -22,7 +23,7 @@ QA_ROOT=$(pwd)
 refuse_protected_checkout || exit 1
 
 print_plan=0
-usage() { sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; }
 args=()
 for a in "$@"; do
     case "$a" in
@@ -54,9 +55,11 @@ cleanup() {
 trap cleanup EXIT
 
 # run_list VAR [default]: run each command in the current directory, with this tree's kit.env; 1 if any failed.
+# With RUN_STOP=1, stop at the first failure and skip the rest.
 run_list() {
     local st=0 c
     while IFS= read -r c; do
+        [ $st -ne 0 ] && [ "${RUN_STOP:-0}" = 1 ] && { echo "skip: $c (an earlier step failed)"; continue; }
         echo "== $c =="
         ( [ -f kit.env ] && { set -a; source kit.env; set +a; }; bash -c "$c" ) || { echo "FAILED: $c"; st=1; }
     done < <(cmds "$@")
@@ -79,6 +82,7 @@ start_log() {
     mkdir -p "$dir"
     local log; log="$dir/qa-${KIT_PROJECT:-$(basename "$QA_ROOT")}-$1-$(date +%Y%m%d-%H%M%S).log"
     exec > >(tee -a "$log") 2>&1
+    export KIT_LANE_LOG=$log   # lane.sh records it (dashboard row -> this log) and doesn't copy output again
     echo "log: $log"
 }
 verdict() {   # verdict <label> <status> [GO]
@@ -103,7 +107,7 @@ plan() {
             [ -n "${KIT_QA_LAYOUT:-}" ] && echo "- if UI changed: $(cmds KIT_QA_LAYOUT | paste -sd';' -)"
             [ -n "${KIT_QA_AFTER_PASS:-}" ] && echo "- on pass, in each PR head: $(cmds KIT_QA_AFTER_PASS | paste -sd';' -)"
             echo "- heavy lane" ;;
-        release) local var; var=$(release_var "$1"); cmds "$var" | sed 's/^/- /'; echo "- heavy lane; GO only if every step passes" ;;
+        release) local var; var=$(release_var "$1"); cmds "$var" | sed 's/^/- /'; echo "- needs a clean tree; heavy lane; stops at the first failed step; GO only if every step passes" ;;
     esac
     echo "- never merge, push to main, upload, or call paid APIs"
 }
@@ -190,10 +194,13 @@ run_release() {
     var=$(release_var "$name")
     [ -n "${!var:-}" ] || { echo "qa.sh: no $var in kit.env"; exit 2; }
     [ $print_plan = 1 ] && { plan release "$name"; return 0; }
+    if [ -n "$(git status --porcelain)" ]; then
+        echo "qa.sh: release needs a clean tree (uncommitted or untracked files)"; verdict "$name" 1 GO; return 1
+    fi
     need_lane heavy "$KIT_DIR/tools/qa.sh" release "$name"
     start_log "release-$name"
-    echo "tree: $(git rev-parse --short HEAD)$([ -n "$(git status --porcelain)" ] && echo ' (dirty)')"
-    local st=0; run_list "$var" || st=1
+    echo "tree: $(git rev-parse --short HEAD)"
+    local st=0; RUN_STOP=1 run_list "$var" || st=1
     verdict "$name" $st GO
 }
 

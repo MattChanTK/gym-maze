@@ -2,6 +2,11 @@
 
 Newest first. Each entry: date, what was built, decisions, lessons, commit hashes. Older entries: `docs/changelog/`.
 
+## 2026-12-02 kit v1.3.0
+- kit/ updated v0.6.2 -> v1.3.0 (daily bot), `--no-ops` (no dashboard/runner add-on). check.sh pass (13 tests).
+- v1.0.0 needs agent rules in AGENTS.md: `kit/tools/agent_rules.sh` moved CLAUDE.md -> AGENTS.md, CLAUDE.md now a symlink. Text unchanged. Maintainer OK 2026-12-02.
+- Not taken: tests.yml template changes (lane.sh, self-hosted). CI stays GitHub-hosted.
+
 ## 2026-12-01 "maintainer" role name
 - CLAUDE.md, docs/AUTOMATION.md, docs/GLOSSARY.md: owner's name -> "maintainer" (new glossary row). Bot assigns the repo owner instead of a hard-coded login. LICENSE, setup.py author and old changelog entries unchanged.
 
