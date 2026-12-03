@@ -32,8 +32,8 @@ load_local() {
     done
 }
 
-# Every commit made by these tools ends with this line (set KIT_ATTRIBUTION in kit.env).
-ATTRIBUTION="${KIT_ATTRIBUTION:-Co-Authored-By: Claude <noreply@anthropic.com>}"
+# Commit trailer. Empty unless KIT_ATTRIBUTION is set (environment or kit.env).
+ATTRIBUTION="${KIT_ATTRIBUTION-}"
 
 # need_lane heavy|light <self> [args…]
 # Re-exec <self> under tools/lane.sh unless this process already holds a

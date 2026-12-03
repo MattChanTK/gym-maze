@@ -2,6 +2,10 @@
 
 Newest first. Each entry: date, what was built, decisions, lessons, commit hashes. Older entries: `docs/changelog/`.
 
+## 2026-12-03 kit v1.4.0
+- kit/ updated v1.3.0 -> v1.4.0 (daily bot): v1.3.1 commit.sh no Co-authored-by unless `KIT_ATTRIBUTION`; v1.4.0 optional `lanes.conf` path lanes (ci_lanes.sh). check.sh pass (13 tests).
+- Not taken: `lanes.conf` + tests.yml `CI_LANES_*` env (opt-in, .github needs maintainer); v1.3.1 AGENTS.md test-rule line (rules file needs maintainer).
+
 ## 2026-12-02 kit v1.3.0
 - kit/ updated v0.6.2 -> v1.3.0 (daily bot), `--no-ops` (no dashboard/runner add-on). check.sh pass (13 tests).
 - v1.0.0 needs agent rules in AGENTS.md: `kit/tools/agent_rules.sh` moved CLAUDE.md -> AGENTS.md, CLAUDE.md now a symlink. Text unchanged. Maintainer OK 2026-12-02.
