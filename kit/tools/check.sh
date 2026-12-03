@@ -1,5 +1,7 @@
 #!/bin/bash
-# Every fast test, one line per suite plus failures. Suites: KIT_CHECKS in kit.env, one command per line.
+# Every fast test, one line per suite plus failures.
+# No lanes.conf: KIT_CHECKS in kit.env, one command per line, as before.
+# lanes.conf at the repo root: smoke plus the lanes for this diff (ci_lanes.sh).
 # Always: changelog size, agent rules file, lint_repo.py workflows (Mac CI steps in a lane).
 # Runs the kit's own tool tests (via run_kit_test.sh, a clean env) only when kit/ changed (kit_selftest.sh;
 # KIT_SELFTEST=1 forces them). Exits 1 if any suite fails.
@@ -26,8 +28,10 @@ if [ "${selftest%% *}" != skip ]; then   # unsure = run
     kit_test python3 -I $KIT_DIR/tools/test_roll_changelog.py
     kit_test $KIT_DIR/tools/test_worktree.sh
     kit_test $KIT_DIR/tools/test_lane.sh
+    kit_test $KIT_DIR/tools/test_ci_lanes.sh
     kit_test $KIT_DIR/tools/test_qa.sh
     kit_test $KIT_DIR/tools/test_kit.sh
+    kit_test $KIT_DIR/tools/test_commit.sh
     kit_test $KIT_DIR/tools/test_runner_guard.sh
     kit_test $KIT_DIR/tools/test_protect_main.sh
     kit_test python3 -I $KIT_DIR/tools/test_lint_repo.py
@@ -49,9 +53,17 @@ if [ "${selftest%% *}" != skip ]; then   # unsure = run
 else
     echo "Kit:    self-tests ${selftest}"
 fi
-while IFS= read -r cmd; do
-    [ -n "${cmd// }" ] && run "Repo:   " "$cmd"
-done <<< "${KIT_CHECKS:-}"
+# No lanes.conf: every KIT_CHECKS line. With one: ci_lanes.sh picks smoke plus the lanes for this diff.
+lane_plan=$("$KIT_DIR/tools/ci_lanes.sh" plan) || { echo "CHECK FAILED: ci_lanes"; exit 1; }
+if [ "$lane_plan" = default ]; then
+    while IFS= read -r cmd; do
+        [ -n "${cmd// }" ] && run "Repo:   " "$cmd"
+    done <<< "${KIT_CHECKS:-}"
+else
+    while IFS= read -r lane; do
+        [ -n "$lane" ] && run "Repo:   " "$KIT_DIR/tools/ci_lanes.sh run $lane"
+    done <<< "$lane_plan"
+fi
 if [ ${#failed[@]} -gt 0 ]; then
     printf 'CHECK FAILED: %s\n' "${failed[@]+"${failed[@]}"}"
     exit 1
