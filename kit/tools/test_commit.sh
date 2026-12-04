@@ -30,10 +30,28 @@ run() {
 
 body() { git -C "$repo" log -1 --format=%B; }
 
+compact() { printf '%s' "$1" | tr -d '[:space:]'; }
+
 echo one > "$repo/one.txt"
 run "$repo/kit/tools/commit.sh" "one" one.txt >/dev/null
 b=$(body)
 check "default commit has no co-author trailer" '! grep -qi "co-authored-by:" <<< "$b"'
+check "default body is the subject only" '[ "$(compact "$b")" = one ]'
+
+echo body > "$repo/body.txt"
+run "$repo/kit/tools/commit.sh" $'sub\n\nbody text' body.txt >/dev/null
+b=$(body)
+check "message body kept and no trailer" 'grep -qx "body text" <<< "$b" && ! grep -qi "co-authored-by:" <<< "$b"'
+
+echo blank > "$repo/blank.txt"
+run env KIT_ATTRIBUTION="" "$repo/kit/tools/commit.sh" "blank" blank.txt >/dev/null
+b=$(body)
+check "empty KIT_ATTRIBUTION adds no trailer" '[ "$(compact "$b")" = blank ]'
+
+echo spaces > "$repo/spaces.txt"
+run env KIT_ATTRIBUTION="   " "$repo/kit/tools/commit.sh" "spaces" spaces.txt >/dev/null
+b=$(body)
+check "blank KIT_ATTRIBUTION adds no trailer" '[ "$(compact "$b")" = spaces ]'
 
 echo env > "$repo/env.txt"
 run env KIT_ATTRIBUTION="Co-authored-by: Env Person <env@example.com>" \
@@ -46,5 +64,17 @@ echo kitenv > "$repo/kitenv.txt"
 run env -u KIT_NO_ENV "$repo/kit/tools/commit.sh" "kit.env opt-in" kitenv.txt >/dev/null
 b=$(body)
 check "kit.env KIT_ATTRIBUTION adds the co-author trailer" 'grep -qx "Co-authored-by: Kit Env <kit@example.com>" <<< "$b"'
+
+printf '%s\n' 'KIT_ATTRIBUTION=""' > "$repo/kit.env"
+echo emptyenv > "$repo/emptyenv.txt"
+run env -u KIT_NO_ENV "$repo/kit/tools/commit.sh" "empty kit.env" emptyenv.txt >/dev/null
+b=$(body)
+check "empty kit.env KIT_ATTRIBUTION adds no trailer" '[ "$(compact "$b")" = emptykit.env ]'
+
+printf '%s\n' 'KIT_ATTRIBUTION="   "' > "$repo/kit.env"
+echo wsenv > "$repo/wsenv.txt"
+run env -u KIT_NO_ENV "$repo/kit/tools/commit.sh" "ws kit.env" wsenv.txt >/dev/null
+b=$(body)
+check "blank kit.env KIT_ATTRIBUTION adds no trailer" '[ "$(compact "$b")" = wskit.env ]'
 
 if [ $fails -eq 0 ]; then echo "PASS $checks commit.sh checks"; else echo "FAIL $fails of $checks commit.sh checks"; exit 1; fi

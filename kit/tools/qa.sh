@@ -161,8 +161,8 @@ run_batch() {
         echo "==== PR $n ===="
         files=$(mktemp); pr_files "$n" > "$files"; cat "$files" >> "$all"
         wt=$(new_tmp "pr$n"); add_worktree "$wt" "refs/qa/pr/$n"
-        # Full checks: skip path lanes. pr N stays path-selected.
-        if ( cd "$wt" && KIT_QA_SELECT= CI_LANES_ALL=1 checks_here "$files" ); then echo "PR $n: PASS"; else echo "PR $n: FAIL"; st=1; fi
+        # Full checks: every suite. pr N stays path-selected.
+        if ( cd "$wt" && KIT_QA_SELECT= CI_SUITES_ALL=1 checks_here "$files" ); then echo "PR $n: PASS"; else echo "PR $n: FAIL"; st=1; fi
         rm -f "$files"
     done
     local branch="qa/batch-$$" stack; stack=$(new_tmp stack)
@@ -201,7 +201,7 @@ run_release() {
     need_lane heavy "$KIT_DIR/tools/qa.sh" release "$name"
     start_log "release-$name"
     echo "tree: $(git rev-parse --short HEAD)"
-    local st=0; RUN_STOP=1 CI_LANES_ALL=1 run_list "$var" || st=1
+    local st=0; RUN_STOP=1 CI_SUITES_ALL=1 run_list "$var" || st=1
     verdict "$name" $st GO
 }
 
