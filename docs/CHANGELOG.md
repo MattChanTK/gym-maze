@@ -2,6 +2,10 @@
 
 Newest first. Each entry: date, what was built, decisions, lessons, commit hashes. Older entries: `docs/changelog/`.
 
+## 2026-12-05 kit v1.6.1
+- kit/ updated v1.6.0 -> v1.6.1 (daily bot): iOS select_xcode.sh SIGPIPE fix, check.sh runs its new test (skips without kit/ios). check.sh pass (13 tests).
+- No repo change needed: gym-maze has no kit/ios.
+
 ## 2026-12-04 kit v1.6.0
 - kit/ updated v1.4.0 -> v1.6.0 (daily bot): v1.5.0 path lanes renamed suites (`suites.conf`, ci_suites.sh, `CI_SUITES_*`); `KIT_ATTRIBUTION` blank adds no trailer. v1.6.0 `suites.conf` folder ownership (`owns`/`uses`/`ignore`/`always`), `ci_suites.sh why`. check.sh pass (13 tests).
 - No repo change needed: gym-maze has no lanes.conf/suites.conf, no `CI_LANES_*`. Not taken: suites.conf + tests.yml env (opt-in, .github needs maintainer).

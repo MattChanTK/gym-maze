@@ -46,6 +46,7 @@ if [ "${selftest%% *}" != skip ]; then   # unsure = run
     if [ -d "$KIT_DIR/ios" ]; then
         for t in "$KIT_DIR"/ios/test_*.py; do kit_test python3 -I "$t"; done
         kit_test $KIT_DIR/ios/test_swift_gate.sh
+        kit_test $KIT_DIR/ios/test_select_xcode.sh
         kit_test $KIT_DIR/ios/test_mac_pass.sh
         kit_test $KIT_DIR/ios/test_check_layouts.sh
         kit_test $KIT_DIR/ios/test_testflight_guard.sh
