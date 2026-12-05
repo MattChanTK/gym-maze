@@ -28,7 +28,7 @@ project() {
     cp -R "$tmp/x-$1/kit" "$p/kit"; [ "$2" = 1 ] || rm -rf "$p/kit/ios"
     g -C "$p" add -A; g -C "$p" commit -qm init
 }
-kit() { (cd "$tmp/$1" && env KIT_NO_ENV=1 GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.com GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.com KIT_REMOTE="$dk" kit/tools/kit.sh "${@:2}"); }
+kit() { (cd "$tmp/$1" && env -u KIT_ATTRIBUTION KIT_NO_ENV=1 GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.com GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.com KIT_REMOTE="$dk" kit/tools/kit.sh "${@:2}"); }
 
 project plain 0
 out=$(kit plain status)
@@ -67,6 +67,7 @@ g -C "$dk" config receive.denyCurrentBranch ignore
 kit edit contribute fix-x > /dev/null
 check "contribute: branch has the edit" 'g -C "$dk" show fix-x:kit/tools/lane.sh | grep -q "# local"'
 check "contribute: branch keeps kit/ios" 'g -C "$dk" cat-file -e fix-x:kit/ios/addon.txt'
+check "contribute: no co-author trailer by default" '! g -C "$dk" log -1 --format=%B fix-x | grep -qi co-authored-by:'
 
 # install.sh (only inside dev-kit itself).
 if [ -f "$root/../install.sh" ]; then

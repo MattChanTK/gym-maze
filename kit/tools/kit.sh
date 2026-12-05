@@ -71,7 +71,12 @@ contribute)
     # Scan with this repo's secret values (dev-kit git-ignores these files).
     for f in CLAUDE.local.md ${KIT_SECRET_ENV_FILES:-.env.local}; do f=${f%,}; [ -f "$f" ] && cp "$f" "$tmp/dk/"; done
     (cd "$tmp/dk" && python3 kit/tools/scan_secrets.py) || { echo "Not pushed: secret found"; exit 1; }
-    git -C "$tmp/dk" commit -q -m "From $(basename "$(pwd)") on $pinned: kit edits" -m "$ATTRIBUTION"
+    msg="From $(basename "$(pwd)") on $pinned: kit edits"
+    if [ -n "$(printf '%s' "$ATTRIBUTION" | tr -d '[:space:]')" ]; then
+        git -C "$tmp/dk" commit -q -m "$msg" -m "$ATTRIBUTION"
+    else
+        git -C "$tmp/dk" commit -q -m "$msg"
+    fi
     git -C "$tmp/dk" push -q -u origin "$branch"
     echo "Pushed $branch to dev-kit (based on $pinned). Open a PR there; after merge and a new tag, run kit.sh update."
     ;;

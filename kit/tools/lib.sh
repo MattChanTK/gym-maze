@@ -32,7 +32,7 @@ load_local() {
     done
 }
 
-# Commit trailer. Empty unless KIT_ATTRIBUTION is set (environment or kit.env).
+# Commit trailer. Empty unless KIT_ATTRIBUTION is set (environment or kit.env). Blank means no trailer.
 ATTRIBUTION="${KIT_ATTRIBUTION-}"
 
 # need_lane heavy|light <self> [args…]
