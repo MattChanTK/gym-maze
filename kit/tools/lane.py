@@ -9,7 +9,8 @@ The slot is fcntl.flock on an open file, so the kernel drops it when this
 process exits, crashes, or is kill -9'd. No pid files.
 
 Env:
-  KIT_LANE_DIR          lock directory (default: ${TMPDIR}/kit-lanes)
+  KIT_LANE_DIR          lock directory (default: /Users/Shared/kit-lanes when set up for several users,
+                        see kit/tools/lane_shared.py; else ${TMPDIR}/kit-lanes)
   KIT_LANE_LIGHT_SLOTS  light slot count (default 3)
   KIT_LANE_QUICK_SLOTS  quick slot count (default 10)
   KIT_LANE_QUICK_MAX_S  quick run time cap in seconds (default 30)
@@ -37,6 +38,10 @@ import sys
 import threading
 import time
 
+sys.dont_write_bytecode = True   # no __pycache__ in the repo that vendors kit/ (qa.sh release needs a clean tree)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import lane_shared  # noqa: E402
+
 RANKS = {"quick": 1, "light": 1, "heavy": 2}
 WAIT_NOTICE_S = 5
 LIGHT_POLL_S = 0.2
@@ -55,12 +60,51 @@ def held_rank():
         return 0
 
 
+_DIR = []
+
+
+def lock_dir_info():
+    """(path, shared?) once per run. KIT_LANE_DIR wins; then the shared folder; then ${TMPDIR}/kit-lanes."""
+    if not _DIR:
+        path = os.environ.get("KIT_LANE_DIR")
+        shared = False
+        if not path:
+            path, shared = lane_shared.default_lane_dir(os.environ.get("TMPDIR", "/tmp"))
+        if not shared:
+            os.makedirs(path, exist_ok=True)
+        _DIR.append((path, shared))
+    return _DIR[0]
+
+
 def lock_dir():
-    path = os.environ.get("KIT_LANE_DIR")
-    if not path:
-        path = os.path.join(os.environ.get("TMPDIR", "/tmp"), "kit-lanes")
-    os.makedirs(path, exist_ok=True)
-    return path
+    return lock_dir_info()[0]
+
+
+def open_slot(name):
+    d, shared = lock_dir_info()
+    if shared:
+        return lane_shared.open_lock(d, name)
+    return open(os.path.join(d, name), "a+")
+
+
+def meta_dir():
+    d, shared = lock_dir_info()
+    if shared:
+        return lane_shared.my_meta_dir(d)
+    m = os.path.join(d, "meta")
+    os.makedirs(m, exist_ok=True)
+    return m
+
+
+def safe_command(cmd):
+    """The command line for status files, scrubbed of secrets and capped (other users may read it)."""
+    text = " ".join(cmd)
+    try:
+        import scrub_report
+        text = scrub_report.scrub(text, [])
+    except Exception:
+        pass
+    return text[:300]
 
 
 def positive_int(name, default):
@@ -114,8 +158,9 @@ def started_by(env):
 def write_meta(**fields):
     META.update(fields)
     try:
-        d = os.path.join(lock_dir(), "meta")
-        os.makedirs(d, exist_ok=True)
+        d = meta_dir()
+        if d is None:
+            return
         path, tmp = os.path.join(d, "%d.json" % os.getpid()), os.path.join(d, ".%d.tmp" % os.getpid())
         if "branch" not in META:
             META["branch"] = None
@@ -268,7 +313,7 @@ def run_command(cmd, log=None, limit=None):
 
 
 def acquire_heavy():
-    fh = open(os.path.join(lock_dir(), "heavy"), "a+")
+    fh = open_slot("heavy")
     if try_lock(fh):
         write_meta(state="running", slot="heavy", started_at=time.time())
         return [fh]
@@ -283,8 +328,7 @@ def acquire_heavy():
 
 def acquire_light():
     n = light_slots()
-    d = lock_dir()
-    files = [open(os.path.join(d, "light-%d" % i), "a+") for i in range(n)]
+    files = [open_slot("light-%d" % i) for i in range(n)]
 
     def any_slot():
         for fh in files:
@@ -310,20 +354,32 @@ def acquire_light():
     return [got]
 
 
-def older_quick_waiter(d, me, mine):
-    """True if a live quick run queued before us (queued_at, pid) is still waiting: first come, first served."""
+def quick_records(d):
+    """Status records to compare against: every user's in the shared folder, else this folder's meta/."""
+    if lock_dir_info()[1]:
+        return [rec for rec, _ in lane_shared.all_meta(d)]
+    recs = []
     try:
         names = os.listdir(os.path.join(d, "meta"))
     except OSError:
-        return False
+        return recs
     for name in names:
         if not name.endswith(".json") or name.startswith("."):
             continue
         try:
             with open(os.path.join(d, "meta", name)) as fh:
-                rec = json.load(fh)
+                recs.append(json.load(fh))
+        except (OSError, ValueError):
+            continue
+    return recs
+
+
+def older_quick_waiter(d, me, mine):
+    """True if a live quick run queued before us (queued_at, pid) is still waiting: first come, first served."""
+    for rec in quick_records(d):
+        try:
             pid, queued = int(rec.get("pid")), float(rec.get("queued_at"))
-        except (OSError, ValueError, TypeError, AttributeError):
+        except (ValueError, TypeError, AttributeError):
             continue
         if pid == me or not rec.get("quick") or rec.get("state") != "waiting" or (queued, pid) >= (mine, me):
             continue
@@ -339,7 +395,7 @@ def older_quick_waiter(d, me, mine):
 
 def acquire_quick():
     d = lock_dir()
-    files = [open(os.path.join(d, "quick-%d" % i), "a+") for i in range(quick_slots())]
+    files = [open_slot("quick-%d" % i) for i in range(quick_slots())]
 
     def any_slot():
         for fh in files:
@@ -385,7 +441,7 @@ def main(argv):
     have = held_rank()
     try:
         if have < rank:
-            META.update(lane="light" if kind == "quick" else kind, command=" ".join(cmd), cwd=os.getcwd(),
+            META.update(lane="light" if kind == "quick" else kind, command=safe_command(cmd), cwd=os.getcwd(),
                         **started_by(os.environ))
             if kind == "quick":
                 META["quick"] = True

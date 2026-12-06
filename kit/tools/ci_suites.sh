@@ -15,10 +15,10 @@
 # With neither set: merge-base with origin/$KIT_MAIN_BRANCH against the working tree, plus untracked files.
 # No origin ref: every suite. Renames count both paths (--no-renames).
 # CI_SUITES_FILES (tests): newline-separated paths, skips git.
-# Old form until v1.7.0 (warns): path <glob> <suite|ignore> lines, first match wins, and a suite named smoke
+# Old form until v1.8.0 (warns): path <glob> <suite|ignore> lines, first match wins, and a suite named smoke
 # always runs. A file may not mix path lines with owns/uses/always/ignore.
 # Bash 3.2 (macOS) and BSD tools. No jq, no yq.
-# v1.4.0 names still work until v1.7.0: lanes.conf when there is no suites.conf,
+# v1.4.0 names still work until v1.8.0: lanes.conf when there is no suites.conf,
 # "lane" lines, CI_LANES_* and KIT_LANES_FILE when the new name is unset, and the ci_lanes.sh shim.
 set -euo pipefail
 
@@ -148,7 +148,7 @@ config_path() {
         root=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
         p=$root/suites.conf
         if [ ! -f "$p" ] && [ -f "$root/lanes.conf" ]; then
-            echo "ci_suites: reading lanes.conf; rename it to suites.conf (lanes.conf support ends in v1.7.0)" >&2
+            echo "ci_suites: reading lanes.conf; rename it to suites.conf (lanes.conf support ends in v1.8.0)" >&2
             p=$root/lanes.conf
         fi
     fi
@@ -292,7 +292,7 @@ load_config() {
         fi
     done
     if [ "$mode" = globs ]; then
-        echo "ci_suites: path lines are the old form (until v1.7.0); use owns/uses/always/ignore (docs/guide/ci.md)" >&2
+        echo "ci_suites: path lines are the old form (until v1.8.0); use owns/uses/always/ignore (docs/guide/ci.md)" >&2
     fi
     return 0
 }

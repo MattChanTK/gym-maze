@@ -153,7 +153,7 @@ def find_doc_files():
 
 JOB_KEY = re.compile(r'^  ([A-Za-z0-9_-]+):\s*(?:#.*)?$')
 RUN_KEY = re.compile(r'^(\s*)(?:-\s+)?run:\s*(.*)$')
-SELF_HOSTED = re.compile(r'self-hosted|KIT_MAC_RUNNER')
+SELF_HOSTED = re.compile(r'self-hosted|KIT_MAC_RUNNER|outputs\.runs_on')   # outputs.runs_on: picked by ci_runner.sh
 
 
 def find_workflow_files():
