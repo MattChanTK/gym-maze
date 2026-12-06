@@ -182,6 +182,17 @@ with tempfile.TemporaryDirectory() as tmp:
     test("workflows: Mac job steps without lane.sh are flagged, lane steps and cloud jobs pass",
          [f.split(":")[1] for f in f7] == ["13", "15", "18"] and all("'mac'" in f for f in f7))
     test("workflows: found under .github/workflows", list(lo.find_workflow_files()) == [wf])
+    picked = write(tmp, ".github/workflows/picked.yml", textwrap.dedent("""\
+        name: picked
+        on: push
+        jobs:
+          tests:
+            runs-on: ${{ needs.where.outputs.runs_on && fromJSON(needs.where.outputs.runs_on) || 'ubuntu-latest' }}
+            steps:
+              - run: tools/rogue.sh
+        """))
+    test("workflows: a job whose runner ci_runner.sh picks counts as self-hosted",
+         len(lo.lint_workflows([picked])) == 1)
 
 # Self-check the kit tree (no project changelog required).
 lo.ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))

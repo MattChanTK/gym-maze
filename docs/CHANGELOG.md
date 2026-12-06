@@ -2,6 +2,10 @@
 
 Newest first. Each entry: date, what was built, decisions, lessons, commit hashes. Older entries: `docs/changelog/`.
 
+## 2026-12-06 kit v1.7.1
+- kit/ updated v1.6.1 -> v1.7.1 (daily bot): v1.6.2 optional `kit/roles/staff-engineer.md`; v1.7.0 `ci_runner.sh pick` (Mac when online, GitHub when not); v1.7.1 runner fail-safe, shared lane folder (`lane_shared.py`). check.sh pass (13 tests).
+- No repo change needed. Not taken: tests.yml `where` job (self-hosted, CI stays GitHub-hosted); AGENTS.md Staff Engineer section (rules file needs maintainer).
+
 ## 2026-12-05 kit v1.6.1
 - kit/ updated v1.6.0 -> v1.6.1 (daily bot): iOS select_xcode.sh SIGPIPE fix, check.sh runs its new test (skips without kit/ios). check.sh pass (13 tests).
 - No repo change needed: gym-maze has no kit/ios.
