@@ -113,6 +113,21 @@ with tempfile.TemporaryDirectory() as tmp:
     test("user log with a path: refused", lambda: ls.open_user_log(name, "../x") is None
          and ls.open_user_log("../" + name, "lane-a.log") is None)
     test("unknown user: refused", lambda: ls.open_user_log("no-such-user-kit", "lane-a.log") is None)
+    for junk in (".hidden.log", "bad name.log"):
+        with open(os.path.join(logs, name, junk), "w") as f:
+            f.write("x")
+    os.makedirs(os.path.join(logs, "no-such-user-kit"))
+    with open(os.path.join(logs, "no-such-user-kit", "lane-c.log"), "w") as f:
+        f.write("x")
+    test("user logs listed as user/file; links, dot files, odd names, unknown users left out",
+         lambda: [f["name"] for f in ls.list_user_logs()] == [name + "/lane-a.log"])
+    test("user logs: skip_uid leaves that user out", lambda: ls.list_user_logs(skip_uid=me) == [])
+    real = os.path.join(tmp, "real-logs")
+    os.rename(os.path.join(logs, name), real)
+    os.symlink(real, os.path.join(logs, name))
+    test("user logs: a linked user folder is not listed", lambda: ls.list_user_logs() == [])
+    os.unlink(os.path.join(logs, name))
+    os.rename(real, os.path.join(logs, name))
 
     # lane.py end to end in the shared folder.
     os.unlink(os.path.join(root, "heavy"))

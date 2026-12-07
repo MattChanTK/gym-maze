@@ -11,8 +11,8 @@ Layout of the shared folder. Another user (a CI runner user runs code from any b
   u-<uid>/meta/<pid>.json   status of that user's runs. Each user writes only under its own u-<uid>
                             (0755, owned by it). Readers check the folder and the file belong to that uid and
                             take the user name from the owner, never from the file.
-Logs of another user: /Users/Shared/kit-qa-logs/<user>/ (the runner's KIT_QA_LOG_DIR), read by the dashboard
-only when the folder and the file are owned by that user and are not links.
+Logs of another user: /Users/Shared/kit-qa-logs/<user>/ (the runner's KIT_QA_LOG_DIR), listed and read by the
+dashboard only when the folder and the file are owned by that user and are not links.
 
 Env (tests): KIT_SHARED_LANE_DIR, KIT_SHARED_LOG_DIR override the two /Users/Shared paths.
 """
@@ -187,6 +187,52 @@ def all_meta(root):
             if rec is not None:
                 out.append((rec, uid))
     return out
+
+
+LOG_NAME_RE = re.compile(r"^[A-Za-z0-9._-]+$")
+
+
+def list_user_logs(skip_uid=None, limit=40):
+    """[{name: "<user>/<file>", size, mtime}] newest first, for every user folder in the shared log root.
+    A folder counts only when its name is a user that owns it; a file only when it is a regular file (not a
+    link) owned by that user. skip_uid: leave out that user (the dashboard's own logs are in KIT_QA_LOG_DIR)."""
+    root = shared_logs_root()
+    try:
+        users = sorted(os.listdir(root))
+    except OSError:
+        return []
+    out = []
+    for user in users:
+        if not USER_RE.match(user):
+            continue
+        try:
+            uid = pwd.getpwnam(user).pw_uid
+        except KeyError:
+            continue
+        if uid == skip_uid:
+            continue
+        base = os.path.join(root, user)
+        try:
+            sb = os.lstat(base)
+        except OSError:
+            continue
+        if not stat.S_ISDIR(sb.st_mode) or sb.st_uid != uid:
+            continue
+        try:
+            entries = list(os.scandir(base))
+        except OSError:
+            continue
+        for e in entries:
+            if e.name.startswith(".") or not LOG_NAME_RE.match(e.name):
+                continue
+            try:
+                st = e.stat(follow_symlinks=False)
+            except OSError:
+                continue
+            if stat.S_ISREG(st.st_mode) and st.st_uid == uid:
+                out.append({"name": user + "/" + e.name, "size": st.st_size, "mtime": st.st_mtime})
+    out.sort(key=lambda f: f["mtime"], reverse=True)
+    return out[:limit]
 
 
 def open_user_log(user, name):

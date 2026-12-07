@@ -2,6 +2,10 @@
 
 Newest first. Each entry: date, what was built, decisions, lessons, commit hashes. Older entries: `docs/changelog/`.
 
+## 2026-12-07 kit v1.7.3
+- kit/ updated v1.7.1 -> v1.7.3 (daily bot): v1.7.2 test-only (`test_setup_mac_runner.sh`, kit/ops not installed here); v1.7.3 `lane_shared.list_user_logs()` + tests (QA dashboard logs list). check.sh pass.
+- No repo change needed.
+
 ## 2026-12-06 kit v1.7.1
 - kit/ updated v1.6.1 -> v1.7.1 (daily bot): v1.6.2 optional `kit/roles/staff-engineer.md`; v1.7.0 `ci_runner.sh pick` (Mac when online, GitHub when not); v1.7.1 runner fail-safe, shared lane folder (`lane_shared.py`). check.sh pass (13 tests).
 - No repo change needed. Not taken: tests.yml `where` job (self-hosted, CI stays GitHub-hosted); AGENTS.md Staff Engineer section (rules file needs maintainer).
